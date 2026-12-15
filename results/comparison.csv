@@ -1,0 +1,3 @@
+model,split,samples,strict_correct,strict_accuracy,flexible_correct,flexible_accuracy,max_new_tokens,do_sample,prompt_set_sha256
+Qwen2.5-3B-Instruct (base),val,200,118,0.59,118,0.59,512,false,9988705125fc10f55ab690b9ce5a996ee2bd70c42579ca48000404194d5ffa18
+GRPO-LoRA strict 100 steps,val,200,126,0.63,126,0.63,512,false,9988705125fc10f55ab690b9ce5a996ee2bd70c42579ca48000404194d5ffa18

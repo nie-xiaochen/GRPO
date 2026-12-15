@@ -1,0 +1,37 @@
+以下为用户在 AutoDL 终端提供的关键真实结果摘录，非完整原始日志。
+
+=== 100 步 GRPO-LoRA 训练结果 ===
+training/global_step:100
+val-core/openai/gsm8k/acc/mean@1: np.float64(0.5625)
+Training Progress: 100% | 100/100 [1:29:48<00:00, 53.88s/it]
+exit_code: 0
+checkpoint: runs/grpo3b_lora_full_strict_100step_v1/checkpoints/global_step_100
+checkpoint size: 14G
+checkpoint model tensor: actor/model_world_size_1_rank_0.pt (13708984115 bytes)
+checkpoint optimizer: actor/optim_world_size_1_rank_0.pt (239899755 bytes)
+
+=== 200 题原始模型评估 ===
+200/200 flexible=0.590 strict=0.590
+correct=118/200
+accuracy=0.59
+strict_correct=118/200
+strict_accuracy=0.59
+
+=== LoRA 导出和载入 ===
+Loaded PEFT adapter, verified 504 LoRA parameter names
+
+=== 200 题训练后评估 ===
+180/200 flexible=0.628 strict=0.628
+190/200 flexible=0.632 strict=0.632
+200/200 flexible=0.630 strict=0.630
+correct=126/200
+accuracy=0.63
+strict_correct=126/200
+strict_accuracy=0.63
+
+=== 对照口径 ===
+max_new_tokens=512
+do_sample=false
+seed=42
+prompt_set_sha256=9988705125fc10f55ab690b9ce5a996ee2bd70c42579ca48000404194d5ffa18
+reward_version=final_answer_v2 (离线指标的原始元数据字段；在线训练奖励使用 strict)

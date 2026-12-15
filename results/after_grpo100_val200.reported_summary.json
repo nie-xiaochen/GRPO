@@ -1,0 +1,16 @@
+{
+  "model": "/root/autodl-tmp/verl-a100/models/Qwen2.5-3B-Instruct",
+  "adapter": "/root/autodl-tmp/verl-a100/adapters/grpo3b_lora_strict_100step",
+  "split": "val",
+  "n": 200,
+  "correct": 126,
+  "accuracy": 0.63,
+  "strict_correct": 126,
+  "strict_accuracy": 0.63,
+  "max_new_tokens": 512,
+  "do_sample": false,
+  "seed": 42,
+  "prompt_set_sha256": "9988705125fc10f55ab690b9ce5a996ee2bd70c42579ca48000404194d5ffa18",
+  "reward_version": "final_answer_v2",
+  "data_path": "/root/autodl-tmp/verl-a100/data_v3_strict/val.parquet"
+}

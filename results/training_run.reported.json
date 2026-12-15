@@ -1,0 +1,42 @@
+{
+  "experiment": "grpo3b_lora_full_strict_100step_v1",
+  "algorithm": "GRPO",
+  "training_reward": "strict",
+  "model": "Qwen2.5-3B-Instruct",
+  "gpu": "NVIDIA A100 PCIe 40GB",
+  "framework": "veRL v0.9.1 + PyTorch + FSDP + vLLM + PEFT",
+  "data": {
+    "train": 6973,
+    "validation_pool": 500,
+    "official_test_held_out": 1319,
+    "online_validation_samples": 32,
+    "offline_validation_samples": 200
+  },
+  "config": {
+    "steps": 100,
+    "train_batch_size_prompts": 4,
+    "rollouts_per_prompt": 2,
+    "lora_rank": 16,
+    "lora_alpha": 32,
+    "actor_learning_rate": 3e-06,
+    "max_prompt_tokens": 512,
+    "max_response_tokens": 512,
+    "save_freq": 25,
+    "test_freq": 25,
+    "layered_summon": false,
+    "checkpoint_retention": 1
+  },
+  "outcome": {
+    "training_global_step": 100,
+    "exit_code": 0,
+    "checkpoint_size_reported": "14G (du -sh)",
+    "adapter_export_verified_parameter_names": 504,
+    "final_online_val_acc_32": 0.5625,
+    "offline_baseline_val_acc_200": 0.59,
+    "offline_trained_val_acc_200": 0.63,
+    "net_correct_gain": 8,
+    "gain_percentage_points": 4.0,
+    "prompt_hash_matches": true
+  },
+  "provenance": "Reconstructed from terminal output supplied in this conversation; not a copy of original AutoDL log or model weights."
+}
