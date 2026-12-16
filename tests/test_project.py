@@ -11,9 +11,8 @@ ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'src'))
 sys.path.insert(0,str(ROOT/'scripts'))
 from rewards import extract_answer, extract_strict_answer, compute_score, normalize_number, compute_strict_score
-from prepare_gsm8k import get_gold, to_record, INSTRUCTION, PROMPT_VERSION
+from prepare_gsm8k_strict_v3 import get_gold, to_record, INSTRUCTION, PROMPT_VERSION
 from compare_evals import exact_mcnemar_p, compare
-from patch_critic_sdpa import patch
 from progress import compact
 from evaluate import _as_prompt
 
@@ -47,44 +46,7 @@ class RewardTests(unittest.TestCase):
         self.assertEqual(x['extra_info']['index'],42)
 
 
-class PatchTests(unittest.TestCase):
-    def test_hotfix_idempotent_and_restorable(self):
-        with tempfile.TemporaryDirectory() as d:
-            repo=Path(d)
-            p=repo/'verl/utils/model.py'
-            p.parent.mkdir(parents=True)
-            p.write_text('def load_valuehead_model():\n    x=some(attn_implementation="flash_attention_2")\n    y=other(attn_implementation="flash_attention_2")\n    return x,y\n\ndef other():\n    return "flash_attention_2"\n')
-            with self.assertRaises(ValueError): patch(repo,'check')
-            patch(repo,'apply')
-            patch(repo,'check')
-            patch(repo,'apply')
-            self.assertIn('return "flash_attention_2"',p.read_text())
-            self.assertEqual(p.read_text().count('attn_implementation="sdpa"'),2)
-            patch(repo,'restore')
-            self.assertEqual(p.read_text().count('attn_implementation="flash_attention_2"'),2)
-
-
 class CliTests(unittest.TestCase):
-    def _dry(self, algo):
-        return subprocess.check_output(['bash',str(ROOT/'scripts/train.sh'), '--algo',algo,
-                                        '--profile','smoke','--dry-run'], text=True)
-    def test_ppo_cli(self):
-        s=self._dry('ppo')
-        for key in ('algorithm.adv_estimator=gae','data.dataloader_num_workers=0',
-                    'reward.num_workers=1','transfer_queue.backend.SimpleStorage.num_data_storage_units=1',
-                    'critic.model.path=','critic.model.use_remove_padding=False',
-                    'trainer.save_freq=-1','actor_rollout_ref.actor.use_torch_compile=False',
-                    'reward.custom_reward_function.name=compute_score'):
-            self.assertIn(key,s)
-        self.assertNotIn('uv run',s)
-        self.assertNotIn('num_workers=8',s)
-    def test_grpo_cli(self):
-        s=self._dry('grpo')
-        self.assertIn('algorithm.adv_estimator=grpo',s)
-        self.assertIn('actor_rollout_ref.rollout.n=4',s)
-        self.assertIn('critic.enable=False',s)
-        self.assertIn('actor_rollout_ref.actor.use_kl_loss=True',s)
-        self.assertIn('algorithm.use_kl_in_reward=False',s)
     def test_log_compaction(self):
         line='(Worker pid=10) step:1 - critic/loss:8.0 - critic/rewards/mean:0.25 - actor/loss:0.001 - noise/length:999'
         output=compact(line)
@@ -97,7 +59,7 @@ class CliTests(unittest.TestCase):
 class DataIntegrationTests(unittest.TestCase):
     def test_fixed_split_and_new_prompt_without_real_parquet_backend(self):
         from unittest.mock import patch as mockpatch
-        from prepare_gsm8k import prepare, PROMPT_VERSION
+        from prepare_gsm8k_strict_v3 import prepare, PROMPT_VERSION
         import pandas as pd
         with tempfile.TemporaryDirectory() as directory:
             base=Path(directory)
@@ -112,7 +74,7 @@ class DataIntegrationTests(unittest.TestCase):
                 Path(path).write_text(str(len(df)))
                 if len(df)==500:
                     self.assertTrue(all(PROMPT_VERSION==x['prompt_version'] for x in df['extra_info']))
-                    self.assertTrue(all('#### 42' in x[0]['content'] for x in df['prompt']))
+                    self.assertTrue(all(INSTRUCTION in x[0]['content'] for x in df['prompt']))
             with mockpatch.object(pd.DataFrame,'to_parquet',write_small_stub):
                 a=prepare(source,base/'v2',val_size=500,seed=42)
                 b=prepare(source,base/'v2again',val_size=500,seed=777,

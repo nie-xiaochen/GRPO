@@ -30,6 +30,8 @@ def run(a):
         raise ValueError('Official test is sealed. Pass --allow-test only for final frozen evaluation.')
     path = Path(a.prepared_dir) / f'{a.split}.parquet'
     rows = pd.read_parquet(path)
+    if a.samples < 0 or a.max_new_tokens <= 0:
+        raise ValueError('Invalid sample count or token limit')
     if a.samples > 0:
         rows = rows.iloc[:a.samples]
     if len(rows) == 0:
@@ -43,7 +45,28 @@ def run(a):
         model_path, dtype=torch.bfloat16, device_map='cuda:0',
         local_files_only=True, trust_remote_code=False, attn_implementation='sdpa',
     ).eval()
+    adapter_path = None
+    if a.adapter:
+        from peft import PeftModel
+        from safetensors import safe_open
+        import re
+        adapter_path = Path(a.adapter).resolve()
+        adapter_weights = adapter_path / 'adapter_model.safetensors'
+        adapter_config = adapter_path / 'adapter_config.json'
+        if not adapter_weights.is_file() or not adapter_config.is_file():
+            raise FileNotFoundError(f'Incomplete PEFT adapter: {adapter_path}')
+        model = PeftModel.from_pretrained(model, str(adapter_path), is_trainable=False).eval()
+        # Ensure every exported LoRA tensor matches a real parameter in the loaded model.
+        actual = set(dict(model.named_parameters()))
+        with safe_open(str(adapter_weights), framework='pt', device='cpu') as adapter_file:
+            exported = list(adapter_file.keys())
+        missing = [k for k in exported if re.sub(r'\.lora_([AB])\.weight$', r'.lora_\1.default.weight', k) not in actual]
+        if missing:
+            raise RuntimeError(f'PEFT adapter keys did not match model parameters: {missing[:5]}')
+        print(f'Loaded PEFT adapter, verified {len(exported)} LoRA parameter names', flush=True)
     output = Path(a.output)
+    if output.exists() or output.with_suffix('.summary.json').exists():
+        raise FileExistsError(f'Evaluation output already exists: {output}')
     output.parent.mkdir(parents=True, exist_ok=True)
     correct = strict_correct = 0
     prompt_hash = hashlib.sha256()
@@ -86,6 +109,8 @@ def run(a):
         'prompt_set_sha256': prompt_hash.hexdigest(), 'reward_version': 'final_answer_v2',
         'data_path': str(path),
     }
+    if adapter_path is not None:
+        summary['adapter'] = str(adapter_path)
     output.with_suffix('.summary.json').write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding='utf-8')
     print(json.dumps(summary, ensure_ascii=False, indent=2))
     return summary
@@ -94,10 +119,11 @@ def run(a):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--model', required=True)
+    p.add_argument('--adapter', help='Exported PEFT adapter directory (omit for baseline)')
     p.add_argument('--split', choices=['val', 'test'], default='val')
-    p.add_argument('--prepared-dir', default='/root/autodl-tmp/verl-a100/data_v2')
+    p.add_argument('--prepared-dir', default='/root/autodl-tmp/verl-a100/data_v3_strict')
     p.add_argument('--samples', type=int, default=0, help='0 = all')
-    p.add_argument('--max-new-tokens', type=int, default=384)
+    p.add_argument('--max-new-tokens', type=int, default=512)
     p.add_argument('--seed', type=int, default=42)
     p.add_argument('--output', required=True)
     p.add_argument('--allow-test', action='store_true', help='Explicit opt-in for final official test')

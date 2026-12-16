@@ -1,5 +1,6 @@
 """Offline regression checks for strict and final-answer reward extraction."""
 import sys
+import unittest
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parents[1] / 'src'))
 from rewards import compute_score, extract_answer
@@ -19,7 +20,8 @@ CASES = [
     ('\\boxed{42} more details and another value 3', '42', 0),
     ('The answer is 42.', '42', 1),
 ]
-for i, (out, gold, expected) in enumerate(CASES, 1):
-    result = compute_score('openai/gsm8k', out, gold)
-    assert result == expected, (i, result, expected, extract_answer(out))
-print(f'Reward regression tests: {len(CASES)}/{len(CASES)} passed')
+class RewardRegressionTests(unittest.TestCase):
+    def test_final_answers(self):
+        for out, gold, expected in CASES:
+            with self.subTest(output=out):
+                self.assertEqual(compute_score('openai/gsm8k', out, gold), expected)

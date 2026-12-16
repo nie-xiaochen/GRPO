@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Detached screen runner, separate from V2 PPO/GRPO jobs and logs.
+# Detached screen runner for GRPO-LoRA.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BASE="${DATA_ROOT:-/root/autodl-tmp/verl-a100}"
@@ -30,6 +30,7 @@ printf -v CMD '%q ' bash "$ROOT/scripts/train_3b_grpo_lora.sh" "${args[@]}"
 printf -v QLOG '%q' "$LOG"
 printf -v QSTATUS '%q' "$STATUS"
 SCRIPT="${CMD} > ${QLOG} 2>&1; code=\$?; printf '%s\\n' \"\$code\" > ${QSTATUS}; exit \"\$code\""
+export RUN_NAME
 screen -dmS "$RUN_NAME" bash -lc "$SCRIPT"
 sleep 1
 if [[ -f "$STATUS" ]]; then

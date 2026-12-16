@@ -77,8 +77,7 @@ def export(checkpoint: Path, out: Path, base_model: Path):
     for name, tensor in weights.items():
         if tensor.ndim != 2:
             raise ValueError(f'Unexpected rank for {name}: {tuple(tensor.shape)}')
-        expected = rank if '.lora_A.' in name else rank
-        if (tensor.shape[0] if '.lora_A.' in name else tensor.shape[1]) != expected:
+        if (tensor.shape[0] if '.lora_A.' in name else tensor.shape[1]) != rank:
             raise ValueError(f'LoRA rank mismatch for {name}: shape={tuple(tensor.shape)} expected={rank}')
     cfg = LoraConfig(r=rank, lora_alpha=alpha, target_modules=target_modules,
                      lora_dropout=0.0, bias='none', task_type='CAUSAL_LM', inference_mode=True)

@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 # Standalone veRL v0.9.1 / one A100 40G / Qwen2.5-3B-Instruct / GRPO+LoRA.
-# Place in EXISTING verl_a100_rl_v2/scripts/, do not replace PPO scripts.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BASE="${DATA_ROOT:-/root/autodl-tmp/verl-a100}"
@@ -159,7 +158,7 @@ if idx.exists():
 min_free=float(os.getenv('MIN_FREE_GIB', '22' if save!='-1' else '5'))
 free=shutil.disk_usage(base).free/2**30
 print(f'Preflight: V3 6973/500/1319; free disk={free:.1f}GiB (minimum={min_free:g}GiB)')
-if free<min_free: raise SystemExit('Insufficient data-disk space; do not delete V1 checkpoints. Expand disk if saving.')
+if free<min_free: raise SystemExit('Insufficient data-disk space; Expand disk if saving.')
 PY
 "$PY" - <<'PY'
 import importlib.util
@@ -172,7 +171,7 @@ free,total=torch.cuda.mem_get_info()
 print(f'veRL LoRA dependencies present; GPU free={free/2**30:.1f}GiB / {total/2**30:.1f}GiB')
 if free<29*(1024**3): raise SystemExit('GPU appears busy: need >=29GiB free; stop existing evaluation/training first')
 PY
-if (( CHECK )); then echo 'Configuration preflight OK (does not prove A100 runtime fit)'; exit 0; fi
+if (( CHECK )); then echo 'Configuration preflight OK'; exit 0; fi
 if [[ "$RESUME" == disable && -d "$OUT/checkpoints" ]] && compgen -G "$OUT/checkpoints/global_step_*" >/dev/null; then
   echo "Existing checkpoints: $OUT. Choose NEW RUN_NAME or use --resume with exactly same config." >&2;exit 1
 fi

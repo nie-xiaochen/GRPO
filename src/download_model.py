@@ -8,7 +8,7 @@ from pathlib import Path
 
 def main():
     p=argparse.ArgumentParser()
-    p.add_argument('--model', choices=['Qwen2.5-0.5B-Instruct', 'Qwen2.5-1.5B-Instruct', 'Qwen2.5-3B-Instruct'], default='Qwen2.5-0.5B-Instruct')
+    p.add_argument('--model', choices=['Qwen2.5-0.5B-Instruct', 'Qwen2.5-1.5B-Instruct', 'Qwen2.5-3B-Instruct'], default='Qwen2.5-3B-Instruct')
     p.add_argument('--dest', type=Path, default=Path('/root/autodl-tmp/verl-a100/models'))
     args=p.parse_args()
     try:

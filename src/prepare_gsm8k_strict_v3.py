@@ -1,7 +1,7 @@
 """Reproducible GSM8K JSONL -> veRL Parquet with fixed train/val/test isolation.
 
 Data only come from local original GSM8K JSONL (7473 train, 1319 test).
-Default output is data_v2, never overwriting the user's previous experiment.
+Prepare the V3 few-shot prompt and fixed validation split.
 """
 from __future__ import annotations
 import argparse
@@ -93,6 +93,10 @@ def prepare(source: Path, output: Path, val_size=500, seed=42, reuse_manifest: P
         ids = list(range(len(train)))
         random.Random(seed).shuffle(ids)
         val_ids, train_ids = ids[:val_size], ids[val_size:]
+    if any((output / name).exists() for name in (
+        "train.parquet", "val.parquet", "test.parquet", "split_manifest.json", "validation.jsonl"
+    )):
+        raise FileExistsError(f"Prepared data already exists: {output}")
     output.mkdir(parents=True, exist_ok=True)
     # Build complete files under temporary names and publish atomically when complete.
     for split, ids, rows in (
@@ -122,7 +126,7 @@ def prepare(source: Path, output: Path, val_size=500, seed=42, reuse_manifest: P
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--source', type=Path, default=Path('/root/autodl-tmp/grpo-qwen3-8b/data'))
-    p.add_argument('--output', type=Path, default=Path('/root/autodl-tmp/verl-a100/data_v2'))
+    p.add_argument('--output', type=Path, default=Path('/root/autodl-tmp/verl-a100/data_v3_strict'))
     p.add_argument('--val-size', type=int, default=500)
     p.add_argument('--seed', type=int, default=42)
     p.add_argument('--reuse-manifest', type=Path, help='Reuse original split indices exactly')

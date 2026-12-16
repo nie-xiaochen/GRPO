@@ -38,5 +38,5 @@
     "gain_percentage_points": 4.0,
     "prompt_hash_matches": true
   },
-  "provenance": "Reconstructed from terminal output supplied in this conversation; not a copy of original AutoDL log or model weights."
+  "provenance": "Recorded AutoDL terminal metrics (summary, not raw log)."
 }

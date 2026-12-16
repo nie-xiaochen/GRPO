@@ -1,88 +1,57 @@
-# Qwen2.5-3B 数学推理强化学习（GRPO + LoRA）
+# GRPO-LoRA 数学推理强化学习
 
-基于 **veRL**，使用 **GRPO + LoRA** 对 Qwen2.5-3B-Instruct 进行 GSM8K 数学推理强化学习微调，在单张 NVIDIA A100 40GB 上完成 100 步训练，并对比训练前后的答案准确率。
+基于 veRL 和 Qwen2.5-3B-Instruct 的 GSM8K 数学推理强化学习项目，使用 GRPO + LoRA 在单张 NVIDIA A100 40GB 上完成训练，并对比微调前后的答案准确率。
+
+## 核心功能
+
+- GRPO 分组采样与 LoRA 参数高效微调，支持单卡 FSDP 和 vLLM rollout。
+- GSM8K 固定数据划分、V3 few-shot 提示词与数值答案奖励。
+- Strict / Flexible 双指标评估，统一基座模型与 LoRA 模型的推理入口。
+- FSDP 检查点导出为 PEFT Adapter，支持逐题误差分析。
 
 ## 实验结果
 
-| 指标 | 原始模型 | GRPO + LoRA（100 步） |
+| 指标 | 基座模型 | GRPO + LoRA（100 步） |
 | --- | ---: | ---: |
-| GSM8K Strict ACC | 59.0% | **63.0%** |
-| 正确题数 | 118 / 200 | **126 / 200** |
+| Strict ACC | 59.0% | **63.0%** |
 | Flexible ACC | 59.0% | **63.0%** |
+| 正确题数 | 118 / 200 | 126 / 200 |
 
-**Strict ACC 提升 4.0 个百分点。** 对比使用相同的 200 道验证题、V3 提示词、512-token 最大生成长度和贪心解码。以上为**验证集结果**，尚未在 GSM8K 官方独立测试集上评估。
+Strict ACC 提升 **4.0 个百分点**。两次评估采用相同的 200 道验证题、提示词、512-token 最大生成长度与贪心解码；官方测试集不参与该对比。
 
-## 实验配置
-
-| 项目 | 配置 |
+| 实验参数 | 配置 |
 | --- | --- |
-| 基座模型 | Qwen2.5-3B-Instruct |
-| 训练框架 | veRL v0.9.1、PyTorch、FSDP、vLLM、PEFT |
-| GPU | NVIDIA A100 PCIe 40GB × 1 |
-| 算法 | GRPO + LoRA（Rank 16 / Alpha 32） |
-| 奖励函数 | Strict：最终以 `#### 数字` 结尾且答案正确得 1 分 |
-| 训练参数 | 100 步；Batch 4；每题生成 2 个回答；学习率 `3e-6` |
-| 最大长度 | Prompt 512 tokens；Response 512 tokens |
-| 数据划分 | 训练 6,973 / 验证 500 / 官方测试 1,319 |
+| 模型 | Qwen2.5-3B-Instruct |
+| 框架 | veRL 0.9.1 / PyTorch / FSDP / vLLM / PEFT |
+| GPU | A100 PCIe 40GB × 1 |
+| LoRA | Rank 16 / Alpha 32 |
+| 训练 | 100 步 / Batch 4 / Group 2 / LR 3e-6 |
+| 数据划分 | 6,973 训练 / 500 验证 / 1,319 测试 |
 
-训练过程中修复了单卡 FSDP `NO_SHARD` 的权重同步兼容问题（`layered_summon=False`）。最终训练退出码为 `0`，成功导出并加载 LoRA Adapter。
+[实验数据](results/comparison.csv) · [训练配置](results/training_run.reported.json) · [训练曲线与终端截图](results/evidence/grpo_training_100step_final.png)
 
-## 项目结构
+## 快速开始
 
-```text
-src/       数据预处理、Strict 奖励、模型评估与结果对比
-scripts/   GRPO-LoRA 训练、监控、LoRA 导出脚本
-results/   实验结果汇总、对比表和运行截图
-tests/     单元测试
-```
-
-## 运行方式
-
-需要预先准备 **veRL v0.9.1 环境、Qwen2.5-3B-Instruct 权重和 V3 GSM8K Parquet 数据**。示例路径适用于本项目的 AutoDL 环境。
+在 Linux / CUDA 环境下运行。环境搭建、数据预处理、训练、LoRA 导出与评估见 [运行指南](docs/usage.md)。
 
 ```bash
-BASE=/root/autodl-tmp/verl-a100
-cd "$BASE/verl_a100_rl_v2"
-
-export MODEL_PATH="$BASE/models/Qwen2.5-3B-Instruct"
-export DATA_DIR="$BASE/data_v3_strict"
-export REWARD_MODE=strict
-export RUN_NAME=grpo3b_lora_full_strict_100step_reproduce
-export TOTAL_STEPS=100 TRAIN_BATCH_SIZE=4 MINI_BATCH_SIZE=4 GRPO_N=2
-export LORA_RANK=16 LORA_ALPHA=32 ACTOR_LR=3e-6
-export PROMPT_LENGTH=512 RESPONSE_LENGTH=512
-export SAVE_FREQ=25 TEST_FREQ=25 VAL_SAMPLES=32
-
+export DATA_ROOT=/root/autodl-tmp/verl-a100
+source configs/grpo_100step.env
 bash scripts/train_3b_grpo_lora.sh --profile full --check
 bash scripts/start_3b_grpo_lora.sh --profile full
 ```
 
-查看训练指标及退出状态：
+## 项目结构
 
-```bash
-python3 scripts/progress.py "$BASE/logs/$RUN_NAME.log" --last 8
-cat "$BASE/logs/$RUN_NAME.exit_code"
+```text
+configs/   100 步实验配置
+src/       数据预处理、奖励函数、模型评估与结果对比
+scripts/   环境搭建、训练、监控与 LoRA 导出
+tests/     回归测试与单元测试
+results/   实验配置、评估数据与训练记录
+docs/      运行指南
 ```
 
-从第 100 步检查点导出 LoRA 并复测：
+## 相关项目
 
-```bash
-"$BASE/verl/.venv/bin/python" scripts/export_grpo3b_lora.py \
-  --checkpoint "$BASE/runs/$RUN_NAME/checkpoints/global_step_100/actor" \
-  --base-model "$MODEL_PATH" \
-  --output "$BASE/adapters/$RUN_NAME"
-
-"$BASE/verl/.venv/bin/python" src/evaluate_3b_lora.py \
-  --model "$MODEL_PATH" --adapter "$BASE/adapters/$RUN_NAME" \
-  --prepared-dir "$DATA_DIR" --split val --samples 200 \
-  --max-new-tokens 512 \
-  --output "$BASE/logs/${RUN_NAME}_val200.jsonl"
-```
-
-## 实验记录
-
-- [训练前后评估摘要](results/README.md) · [结果对比 CSV](results/comparison.csv)
-- [100 步训练完成截图](results/evidence/grpo_training_100step_final.png)
-- [采集 AutoDL 原始日志与适配器](scripts/collect_autodl_results.sh)
-
-> 仓库压缩包包含源码及根据实际终端输出整理的结果，不包含第三方 veRL 环境、3B 模型权重、真实 LoRA 权重、完整原始日志或 14GB FSDP 检查点。
+[veRL](https://github.com/volcengine/verl) · [Qwen2.5](https://github.com/QwenLM/Qwen2.5) · [GSM8K](https://github.com/openai/grade-school-math)
